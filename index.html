@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GEOLOCALIZATOR – Hartă Geografică Interactivă</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=Barlow+Condensed:wght@300;400;600&family=Barlow:wght@300;400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<style>
+:root {
+  --navy: #0d1b2a;
+  --deep: #112233;
+  --gold: #c9a84c;
+  --gold-light: #e8c97a;
+  --sky: #457b9d;
+  --cream: #f5f0e8;
+  --muted: #8a9bb0;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+html, body { height:100%; }
+body {
+  background: var(--navy);
+  color: var(--cream);
+  font-family: 'Barlow', sans-serif;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* HEADER */
+header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 20px;
+  background: var(--deep);
+  border-bottom: 1px solid rgba(201,168,76,0.3);
+  flex-shrink: 0;
+  z-index: 1000;
+}
+.logo { font-size: 26px; }
+header h1 {
+  font-family: 'Barlow Condensed', sans-serif;
+  font-weight: 600;
+  font-size: 1.3rem;
+  letter-spacing: 0.2em;
+  color: var(--gold);
+  text-transform: uppercase;
+}
+header h1 span {
+  font-weight: 300;
+  font-size: 0.7rem;
+  letter-spacing: 0.25em;
+  color: var(--muted);
+  display: block;
+  margin-top: 1px;
+}
+
+/* TABS */
+.tabs {
+  display: flex;
+  background: var(--deep);
+  border-bottom: 1px solid rgba(201,168,76,0.2);
+  flex-shrink: 0;
+  z-index: 1000;
+  padding: 0 16px;
+}
+.tab-btn {
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  font-family: 'Barlow Condensed', sans-serif;
+  font-size: 0.78rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 8px 18px;
+  cursor: pointer;
+  transition: color 0.2s, border-color 0.2s;
+}
+.tab-btn.active { color: var(--gold); border-bottom-color: var(--gold); }
+.tab-btn:hover:not(.active) { color: var(--cream); }
+
+/* MAP */
+#map {
+  flex: 1;
+  min-height: 0;
+  z-index: 1;
+}
+
+/* BOTTOM PANEL */
+.bottom {
+  background: var(--deep);
+  border-top: 1px solid rgba(201,168,76,0.2);
+  flex-shrink: 0;
+  z-index: 1000;
+  max-height: 45vh;
+  overflow-y: auto;
+}
+
+/* SEARCH PANEL */
+#panel-search { padding: 12px 18px 8px; }
+.search-row { display:flex; gap:8px; margin-bottom:8px; }
+.search-input {
+  flex: 1;
+  background: rgba(255,255,255,0.07);
+  border: 1px solid rgba(201,168,76,0.35);
+  border-radius: 6px;
+  color: var(--cream);
+  font-family: 'Barlow', sans-serif;
+  font-size: 0.88rem;
+  padding: 8px 12px;
+  outline: none;
+  transition: border-color 0.2s;
+}
+.search-input::placeholder { color: var(--muted); }
+.search-input:focus { border-color: var(--gold); }
+.btn-loc {
+  background: var(--gold);
+  color: var(--navy);
+  border: none;
+  border-radius: 6px;
+  padding: 8px 18px;
+  font-family: 'Barlow Condensed', sans-serif;
+  font-size: 0.82rem;
+  letter-spacing: 0.1em;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.2s;
+}
+.btn-loc:hover { background: var(--gold-light); }
+.quick-links { display:flex; flex-wrap:wrap; gap:4px; }
+.quick-btn {
+  background: none;
+  border: none;
+  color: var(--sky);
+  font-size: 0.76rem;
+  font-family: 'Barlow', sans-serif;
+  padding: 2px 6px;
+  cursor: pointer;
+  border-radius: 3px;
+  transition: color 0.15s, background 0.15s;
+}
+.quick-btn:hover { color: var(--gold-light); background: rgba(201,168,76,0.1); }
+
+/* CATEGORIES PANEL */
+#panel-cat { display:none; padding: 12px 18px; }
+.cat-grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap:12px; }
+.cat-group h3 {
+  font-family: 'Barlow Condensed', sans-serif;
+  font-size: 0.68rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  margin-bottom: 5px;
+}
+.cat-items { display:flex; flex-direction:column; gap:1px; }
+.cat-item {
+  background: none;
+  border: none;
+  text-align: left;
+  color: var(--cream);
+  font-size: 0.8rem;
+  font-family: 'Barlow', sans-serif;
+  padding: 3px 6px;
+  cursor: pointer;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  transition: background 0.15s;
+}
+.cat-item:hover { background: rgba(255,255,255,0.07); color: var(--gold-light); }
+.dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; display:inline-block; }
+
+/* INFO CARD */
+#panel-info { display:none; padding: 10px 18px 12px; border-top: 1px solid rgba(201,168,76,0.15); }
+.info-type {
+  font-family: 'Barlow Condensed', sans-serif;
+  font-size: 0.68rem;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  margin-bottom: 3px;
+}
+#panel-info h2 {
+  font-family: 'Playfair Display', serif;
+  font-size: 1.05rem;
+  color: var(--gold-light);
+  margin-bottom: 4px;
+}
+#panel-info p { font-size: 0.82rem; color: #ccc; line-height: 1.55; }
+
+/* PHOTO PANEL */
+#panel-photo { display:none; padding:14px 18px; color:var(--muted); font-size:0.85rem; }
+
+/* Leaflet overrides */
+.leaflet-popup-content-wrapper {
+  background: #0d1e30;
+  color: var(--cream);
+  border: 1px solid rgba(201,168,76,0.4);
+  border-radius: 8px;
+  box-shadow: 0 8px 30px rgba(0,0,0,0.6);
+}
+.leaflet-popup-tip { background: #0d1e30; }
+.leaflet-popup-content { margin: 12px 15px; min-width: 180px; }
+.leaflet-popup-content h3 {
+  font-family: 'Playfair Display', serif;
+  color: var(--gold-light);
+  font-size: 0.98rem;
+  margin-bottom: 4px;
+}
+.leaflet-popup-content .badge {
+  font-family: 'Barlow Condensed', sans-serif;
+  font-size: 0.66rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: 20px;
+  display: inline-block;
+  margin-bottom: 6px;
+}
+.leaflet-popup-content p { font-size: 0.8rem; color: #bbb; line-height: 1.5; max-width: 230px; }
+.leaflet-control-attribution { background: rgba(13,27,42,0.85) !important; color: #888 !important; }
+.leaflet-bar a { background: var(--deep) !important; color: var(--gold) !important; border-color: rgba(201,168,76,0.3) !important; }
+
+/* Legend */
+.legend {
+  background: rgba(13,27,42,0.92);
+  border: 1px solid rgba(201,168,76,0.25);
+  border-radius: 8px;
+  padding: 9px 13px;
+  font-family: 'Barlow Condensed', sans-serif;
+  font-size: 0.7rem;
+}
+.legend-title { color: var(--gold); letter-spacing: 0.15em; text-transform: uppercase; font-size: 0.66rem; margin-bottom: 5px; }
+.legend-row { display:flex; align-items:center; gap:6px; margin-bottom:3px; color: var(--cream); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">🌍</div>
+  <h1>Geolocalizator <span>Hartă Geografică Interactivă</span></h1>
+</header>
+
+<div class="tabs">
+  <button class="tab-btn active" id="tbSearch" onclick="showTab('search')">🔍 Caută manual</button>
+  <button class="tab-btn" id="tbCat" onclick="showTab('cat')">📂 Categorii</button>
+  <button class="tab-btn" id="tbPhoto" onclick="showTab('photo')">📷 Poză / Fișă</button>
+</div>
+
+<div id="map"></div>
+
+<div class="bottom">
+  <div id="panel-search">
+    <div class="search-row">
+      <input class="search-input" id="searchInput" type="text"
+        placeholder="ex. Dunărea, Marea Neagră, Gibraltar, Baikal..."/>
+      <button class="btn-loc" id="btnLoc">📍 Localizează</button>
+    </div>
+    <div class="quick-links" id="quickLinks"></div>
+  </div>
+
+  <div id="panel-cat">
+    <div class="cat-grid" id="catGrid"></div>
+  </div>
+
+  <div id="panel-photo">
+    📷 Funcționalitatea <em>Poză / Fișă</em> va fi disponibilă în versiunea următoare.
+  </div>
+
+  <div id="panel-info">
+    <div class="info-type" id="infoType"></div>
+    <h2 id="infoName"></h2>
+    <p id="infoDesc"></p>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// ─────────────────────────────────────────────
+//  DATE GEOGRAFICE – clasa a 10-a (real)
+// ─────────────────────────────────────────────
+var FEATURES = [
+  // RÂURI
+  {name:"Amazon",type:"rau",lat:-3.4,lng:-60.0,desc:"Cel mai mare fluviu ca debit din lume (~7.000 km). Curge prin America de Sud, drenând bazinul amazonian din Anzii Peruani până în Oceanul Atlantic."},
+  {name:"Nil",type:"rau",lat:15.5,lng:32.5,desc:"Fluviul cel mai lung din lume (~6.650 km). Izvorăște din Lacul Victoria și se varsă în Marea Mediterană prin Delta Nilului (Egipt)."},
+  {name:"Dunărea",type:"rau",lat:45.2,lng:29.7,desc:"Al doilea fluviu ca lungime din Europa (2.860 km). Izvorăște din Munții Pădurea Neagră (Germania) și se varsă în Marea Neagră formând o deltă pe teritoriul României."},
+  {name:"Congo",type:"rau",lat:-3.0,lng:17.0,desc:"Al doilea fluviu ca debit din lume. Curge prin Africa Centrală, traversând Ecuatorul de două ori, vărsându-se în Oceanul Atlantic."},
+  {name:"Mississippi-Missouri",type:"rau",lat:36.8,lng:-90.0,desc:"Cel mai lung sistem fluvial din America de Nord (~6.270 km). Drenează circa 40% din teritoriul SUA și se varsă în Golful Mexic."},
+  {name:"Yangtze",type:"rau",lat:30.5,lng:117.0,desc:"Cel mai lung fluviu din Asia (~6.300 km). Curge de la poalele Tibetului spre est până în Marea Chinei de Est. Pe el se află barajul Trei Defilee."},
+  {name:"Huang He",type:"rau",lat:35.5,lng:113.0,desc:"Fluviul Galben, lungime 5.464 km, nucleul civilizației chineze. Transportă cantități enorme de loess, colorând apa în galben."},
+  {name:"Mekong",type:"rau",lat:14.0,lng:105.8,desc:"Fluviu de circa 4.350 km ce izvorăște din Podișul Tibet și se varsă în Marea Chinei de Sud prin delta sa din Vietnam."},
+  {name:"Gange",type:"rau",lat:25.0,lng:83.0,desc:"Fluviu sacru hindus (~2.525 km). Izvorăște din Himalaya și traversează câmpia indo-gangetică până în Golful Bengal."},
+  {name:"Indus",type:"rau",lat:26.5,lng:68.0,desc:"Fluviu de 3.180 km ce izvorăște din Tibet, traversează Kashmir și Pakistan, vărsându-se în Marea Arabiei. Dă numele subcontinentului Indian."},
+  {name:"Volga",type:"rau",lat:52.0,lng:46.0,desc:"Cel mai lung fluviu din Europa (3.531 km). Curge în Rusia de la Munții Valdai spre Marea Caspică."},
+  {name:"Rin",type:"rau",lat:51.9,lng:6.5,desc:"Unul din cele mai importante fluvii ale Europei (~1.230 km). Izvorăște din Alpi, traversează Germania și Olanda, vărsându-se în Marea Nordului."},
+  {name:"Sena",type:"rau",lat:49.3,lng:2.5,desc:"Fluviu din nordul Franței (~775 km), pe malurile căruia se află Parisul. Se varsă în Canalul Mânecii."},
+  {name:"Tibru",type:"rau",lat:41.7,lng:12.4,desc:"Fluviu italian (~406 km) pe care este situată Roma. Se varsă în Marea Tireniană lângă Ostia."},
+  {name:"Lena",type:"rau",lat:62.0,lng:127.0,desc:"Unul dintre cele mai mari fluvii din lume (4.294 km). Curge în Siberia, de la Munții Baikal spre Oceanul Arctic."},
+  {name:"Ob-Irtiș",type:"rau",lat:57.0,lng:74.0,desc:"Cel mai lung sistem fluvial din Rusia (~5.410 km). Drenează vestul Siberiei și se varsă în Golful Ob (Oceanul Arctic)."},
+  {name:"Niger",type:"rau",lat:5.5,lng:6.3,desc:"Principalul fluviu al Africii de Vest (4.180 km). Face un arc spectaculos pe teritoriul Mali și se varsă în Golful Guineei."},
+  {name:"Zambezi",type:"rau",lat:-17.9,lng:25.9,desc:"Fluviu din Africa de Sud (~2.574 km). Pe el se află cascada Victoria, una din cele mai mari din lume."},
+  {name:"Rio de la Plata",type:"rau",lat:-34.5,lng:-58.5,desc:"Estuarul format de confluența fluviilor Parana și Uruguay la granița dintre Argentina și Uruguay. Unul din cele mai largi estuare din lume."},
+  {name:"Eufrat",type:"rau",lat:34.0,lng:39.5,desc:"Fluviu de 2.800 km, alături de Tigru formând Mesopotamia (Irak). Izvorăște din Anatolia și se varsă în Golful Persic."},
+  {name:"Tigru",type:"rau",lat:33.5,lng:44.5,desc:"Fluviu de 1.900 km ce curge paralel cu Eufratul prin Turcia, Siria și Irak. Împreună cu Eufratul formează Shatt al-Arab."},
+
+  // LACURI
+  {name:"Lacul Victoria",type:"lac",lat:-1.0,lng:33.0,desc:"Cel mai mare lac din Africa (68.870 km²) și al doilea lac de apă dulce din lume ca suprafață. Este sursa principală a Nilului Alb."},
+  {name:"Lacul Baikal",type:"lac",lat:53.5,lng:108.0,desc:"Cel mai adânc lac din lume (1.642 m) și cel mai mare rezervor de apă dulce de suprafață (23.615 km³). Se află în Siberia, are ~25 milioane de ani."},
+  {name:"Lacul Superior",type:"lac",lat:47.7,lng:-87.0,desc:"Cel mai mare lac de apă dulce din lume ca suprafață (82.103 km²), parte a sistemului Marilor Lacuri Nord-Americane, la granița SUA-Canada."},
+  {name:"Lacul Huron",type:"lac",lat:44.8,lng:-82.4,desc:"Al doilea lac ca mărime din Marile Lacuri nord-americane (59.596 km²). Conține arhipelagul Manitoulin, cea mai mare insulă din lume dintr-un lac."},
+  {name:"Lacul Michigan",type:"lac",lat:44.0,lng:-87.0,desc:"Singurul din Marile Lacuri aflat integral pe teritoriul SUA (57.757 km²). Pe malurile sale se găsesc Chicago și Milwaukee."},
+  {name:"Lacul Tanganyika",type:"lac",lat:-6.5,lng:29.5,desc:"Al doilea lac ca adâncime din lume (1.470 m). Se află în Riftul Est-African la granița RD Congo-Tanzania-Zambia-Burundi."},
+  {name:"Marea Caspică",type:"lac",lat:42.0,lng:51.0,desc:"Cel mai mare lac din lume (371.000 km²), considerată mare endoreică. Se află între Europa de Est și Asia Centrală, fără ieșire la ocean."},
+  {name:"Lacul Aral",type:"lac",lat:45.0,lng:60.0,desc:"Odinioară al patrulea lac ca mărime, acum aproape dispărut din cauza irigațiilor intensive (a pierdut peste 90% din suprafață). Dezastru ecologic din Asia Centrală."},
+  {name:"Lacul Titicaca",type:"lac",lat:-15.8,lng:-69.3,desc:"Cel mai mare lac navigabil din lume la altitudine (3.812 m). La granița Peru-Bolivia în Anzii Cordilieri, leagăn al civilizației Inca."},
+  {name:"Lacul Chad",type:"lac",lat:13.5,lng:14.0,desc:"Lac în Africa Centrală la granița Nigeria-Niger-Ciad-Camerun. A pierdut 90% din suprafață din 1960 din cauza schimbărilor climatice și irigațiilor."},
+  {name:"Lacul Geneva",type:"lac",lat:46.4,lng:6.6,desc:"Cel mai mare lac din Europa de Vest (580 km²), la granița Franța-Elveția. Pe malul său se află Geneva și Lausanne."},
+  {name:"Marea Moartă",type:"lac",lat:31.5,lng:35.5,desc:"Cel mai sărat lac din lume (~33,7% salinitate) și cel mai jos punct de pe uscat (-430 m). La granița Israel-Iordania."},
+  {name:"Lacul Balaton",type:"lac",lat:46.9,lng:17.7,desc:"Cel mai mare lac din Europa Centrală (~600 km²), supranumit 'Marea ungureasca'. Se află în Ungaria, destinație turistică importantă."},
+
+  // MĂRI
+  {name:"Marea Mediterană",type:"mare",lat:35.0,lng:18.0,desc:"Mare intercontinentală (2.500.000 km²) înconjurată de Europa, Africa și Asia. Leagănul civilizațiilor antice grecești, romane și arabe."},
+  {name:"Marea Neagră",type:"mare",lat:43.0,lng:34.0,desc:"Mare semi-închisă (436.402 km²) legată de Mediterana prin Bosfor-Marmara-Dardanele. Salinitate scăzută datorită aportului Dunării și altor fluvii."},
+  {name:"Marea Roșie",type:"mare",lat:20.0,lng:38.0,desc:"Mare îngustă între Africa și Peninsula Arabică (438.000 km²). Una din cele mai sărate mări din lume. Canalul Suez o leagă de Mediterana."},
+  {name:"Marea Arabiei",type:"mare",lat:15.0,lng:65.0,desc:"Parte a Oceanului Indian, la nord-vest. Mărginită de Peninsula Arabică, Pakistan, India și Africa de Est. Rute maritime spre Golful Persic."},
+  {name:"Marea Chinei de Sud",type:"mare",lat:12.0,lng:114.0,desc:"Mare marginală a Oceanului Pacific (3.500.000 km²). Zonă de dispute teritoriale. Bogată în resurse de petrol și gaze naturale."},
+  {name:"Marea Nordului",type:"mare",lat:56.0,lng:3.0,desc:"Mare a Oceanului Atlantic ce scaldă coasta NV a Europei. Importantă pentru navigație, pescuit și exploatare petrolieră offshore."},
+  {name:"Marea Baltică",type:"mare",lat:57.0,lng:19.0,desc:"Mare semi-închisă din nordul Europei cu salinitate redusă (7-8 la mie). Înconjurată de 9 state; înghețată parțial iarna."},
+  {name:"Marea Bering",type:"mare",lat:60.0,lng:-175.0,desc:"Mare a Oceanului Pacific între Alaska și Siberia. Strâmtoarea Bering (82 km) separă America de Eurasia. Importantă în migrațiile umane preistorice."},
+  {name:"Marea Egee",type:"mare",lat:38.5,lng:25.0,desc:"Mare a bazinului mediteranean între Grecia și Turcia. Peste 2.000 de insule grecești. Importanță strategică și turistică majoră."},
+  {name:"Marea Adriatică",type:"mare",lat:43.5,lng:15.5,desc:"Mare a Mediteranei între Italia și Peninsula Balcanică. Pe coastele sale se află Veneția, Dubrovnik. Legată de Mediterana prin Str. Otranto."},
+
+  // OCEANE
+  {name:"Oceanul Pacific",type:"ocean",lat:0.0,lng:-160.0,desc:"Cel mai mare și mai adânc ocean (165 milioane km²). Conține Groapa Marianelor (-10.994 m), cel mai adânc punct de pe Pământ."},
+  {name:"Oceanul Atlantic",type:"ocean",lat:0.0,lng:-30.0,desc:"Al doilea ocean ca suprafață (106 milioane km²). Separă America de Europa și Africa. Pe fundul său se află Dorsala Medio-Atlantică."},
+  {name:"Oceanul Indian",type:"ocean",lat:-20.0,lng:80.0,desc:"Al treilea ocean ca suprafață (73 milioane km²). Important pentru transportul petrolului din Orientul Mijlociu spre Asia și Europa."},
+  {name:"Oceanul Arctic",type:"ocean",lat:85.0,lng:0.0,desc:"Cel mai mic ocean (14 milioane km²). Acoperit de gheață mare parte a anului. Important în contextul schimbărilor climatice globale."},
+  {name:"Oceanul Antarctic",type:"ocean",lat:-60.0,lng:0.0,desc:"Înconjoară Antarctica. Rol crucial în circulația termohalină globală. Curentul Circumantarctic este cel mai puternic din lume."},
+
+  // GOLFURI
+  {name:"Golful Mexic",type:"golf",lat:25.0,lng:-90.0,desc:"Golf al Oceanului Atlantic (~1.550.000 km²) mărginit de SUA, Mexic și Cuba. Bogat în zăcăminte de petrol. Afectat de uragane tropicale."},
+  {name:"Golful Persic",type:"golf",lat:27.0,lng:51.0,desc:"Golf al Oceanului Indian (~250.000 km²). Înconjurat de state cu cele mai mari rezerve de petrol din lume (Arabia Saudită, Iran, Irak, Kuweit, EAU)."},
+  {name:"Golful Bengal",type:"golf",lat:15.0,lng:88.0,desc:"Cel mai mare golf din lume (~2.172.000 km²), parte a Oceanului Indian. Mărginit de India, Bangladesh, Myanmar. Frecvente cicloane tropicale."},
+  {name:"Golful Guineei",type:"golf",lat:3.0,lng:3.0,desc:"Golf al Oceanului Atlantic pe coasta Africii de Vest, la intersecția Ecuatorului cu meridianul 0°. Important nod geografic; bogat în petrol offshore."},
+  {name:"Golful Aden",type:"golf",lat:12.5,lng:47.0,desc:"Golf care leagă Marea Roșie de Oceanul Indian, mărginit de Yemen și Somalia. Rute maritime strategice; afectat de piraterie."},
+  {name:"Golful Biscaya",type:"golf",lat:45.5,lng:-5.0,desc:"Golf al Oceanului Atlantic între coasta Franței și nordul Spaniei. Cunoscut pentru furtuni violente; important pentru pescuit și navigație."},
+  {name:"Golful Hudson",type:"golf",lat:60.0,lng:-85.0,desc:"Golf interior al Canadei (~1.230.000 km²), înghețat 9 luni pe an. Drenează o arie enormă din Canada centrală."},
+  {name:"Golful Oman",type:"golf",lat:22.5,lng:59.0,desc:"Golf al Oceanului Indian între Oman și Iran. Prin Str. Hormuz comunică cu Golful Persic; ~35% din exporturile mondiale de petrol tranzitează."},
+  {name:"Golful California",type:"golf",lat:27.0,lng:-110.0,desc:"Golf al Oceanului Pacific între Peninsula Baja California și Mexic. Supranumit 'acvariul lumii' de Cousteau, datorită biodiversității marine excepționale."},
+
+  // STRÂMTORI
+  {name:"Str. Gibraltar",type:"stramtoare",lat:35.98,lng:-5.35,desc:"Lățime minimă 14 km, leagă Oceanul Atlantic de Marea Mediterană. Separă Europa (Spania) de Africa (Maroc). Punct strategic controlat de Marea Britanie."},
+  {name:"Str. Bosfor",type:"stramtoare",lat:41.1,lng:29.06,desc:"Lățime minimă 700 m, separă Europa de Asia și leagă Marea Neagră de Marea Marmara. Traversează Istanbul, singurul oraș pe două continente."},
+  {name:"Str. Dardanele",type:"stramtoare",lat:40.25,lng:26.4,desc:"Lățime minimă 1,2 km, leagă Marea Marmara de Marea Egee. Teatrul luptelor din Primul Război Mondial (Gallipoli, 1915)."},
+  {name:"Str. Hormuz",type:"stramtoare",lat:26.57,lng:56.46,desc:"Lățime minimă 33 km, între Iran și Oman. Cel mai important punct de tranzit pentru petrol din lume (20% din consumul global trece pe aici)."},
+  {name:"Str. Malacca",type:"stramtoare",lat:3.0,lng:101.0,desc:"Lățime minimă 2,7 km între Malaysia și Singapore. Una din cele mai aglomerate rute maritime din lume (~80.000 nave/an)."},
+  {name:"Str. Drake",type:"stramtoare",lat:-57.0,lng:-64.0,desc:"Cea mai largă strâmtoare din lume (~800 km), între Capul Horn și Antarctica. Curentul Circumantarctic o traversează cu forță extremă."},
+  {name:"Str. Bering",type:"stramtoare",lat:65.7,lng:-168.9,desc:"Lățime 82 km, separă Alaska de Siberia și leagă Pacificul de Arcticul. Acum 20.000 ani exista un pod de uscat (Beringia) pe care au migrat primii americani."},
+  {name:"Canalul Mânecii",type:"stramtoare",lat:51.0,lng:1.5,desc:"Lățime minimă 33 km între Anglia și Franța. Una din cele mai aglomerate căi maritime. Sub ea trece Eurotunelul (50 km, inaugurat în 1994)."}
+];
+
+// ─────────────────────────────────────────────
+//  CONFIG TIPURI
+// ─────────────────────────────────────────────
+var TYPES = {
+  rau:        {label:"Râu",        color:"#5ba4d4", badge:"#1a4d70"},
+  lac:        {label:"Lac",        color:"#3a9fbf", badge:"#1a4a5c"},
+  mare:       {label:"Mare",       color:"#1abc9c", badge:"#0e5c4a"},
+  ocean:      {label:"Ocean",      color:"#2471a3", badge:"#0b3256"},
+  golf:       {label:"Golf",       color:"#1d8fa4", badge:"#0b3d4a"},
+  stramtoare: {label:"Strâmtoare", color:"#9b59b6", badge:"#4a235a"}
+};
+var CAT_ORDER = ["rau","lac","mare","ocean","golf","stramtoare"];
+
+// ─────────────────────────────────────────────
+//  INIT MAP
+// ─────────────────────────────────────────────
+var map = L.map('map', {center:[20,15], zoom:2, zoomControl:true});
+
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+  attribution: '&copy; CARTO &copy; OpenStreetMap',
+  subdomains: 'abcd',
+  maxZoom: 19
+}).addTo(map);
+
+// Legend
+var legendCtrl = L.control({position:'topright'});
+legendCtrl.onAdd = function() {
+  var d = L.DomUtil.create('div','legend');
+  d.innerHTML = '<div class="legend-title">Legendă</div>' +
+    CAT_ORDER.map(function(t){
+      var c = TYPES[t];
+      return '<div class="legend-row"><span class="dot" style="background:'+c.color+'"></span>'+c.label+'</div>';
+    }).join('');
+  return d;
+};
+legendCtrl.addTo(map);
+
+// ─────────────────────────────────────────────
+//  MARKERS
+// ─────────────────────────────────────────────
+var markerMap = {}; // key = normalized name
+
+function makeIcon(type) {
+  var c = TYPES[type] || TYPES.mare;
+  return L.divIcon({
+    className: '',
+    html: '<div style="width:11px;height:11px;border-radius:50%;background:'+c.color+';border:2px solid rgba(255,255,255,0.6);box-shadow:0 0 7px '+c.color+'99"></div>',
+    iconSize: [11,11],
+    iconAnchor: [5,5]
+  });
+}
+
+FEATURES.forEach(function(f) {
+  var c = TYPES[f.type] || TYPES.mare;
+  var m = L.marker([f.lat, f.lng], {icon: makeIcon(f.type)}).addTo(map);
+  m.bindPopup(
+    '<h3>'+f.name+'</h3>' +
+    '<span class="badge" style="background:'+c.badge+';color:'+c.color+';border:1px solid '+c.color+'55">'+c.label+'</span>' +
+    '<p>'+f.desc+'</p>'
+  );
+  m.on('click', function(){ showInfo(f); });
+  markerMap[normStr(f.name)] = {marker: m, feature: f};
+});
+
+// ─────────────────────────────────────────────
+//  SEARCH
+// ─────────────────────────────────────────────
+function normStr(s) {
+  return s.toLowerCase()
+    .replace(/ă/g,'a').replace(/â/g,'a').replace(/î/g,'i')
+    .replace(/ș/g,'s').replace(/ț/g,'t')
+    .replace(/ş/g,'s').replace(/ţ/g,'t')
+    .replace(/\./g,' ').replace(/\s+/g,' ').trim();
+}
+
+document.getElementById('btnLoc').addEventListener('click', doSearch);
+document.getElementById('searchInput').addEventListener('keydown', function(e){
+  if (e.key === 'Enter') doSearch();
+});
+
+function doSearch() {
+  var raw = document.getElementById('searchInput').value.trim();
+  if (!raw) return;
+  var val = normStr(raw);
+  var keys = Object.keys(markerMap);
+
+  // 1. exact
+  var hit = markerMap[val];
+
+  // 2. key contains val (ex: "baikal" inside "lacul baikal")
+  if (!hit) {
+    var k = keys.find(function(k){ return k.indexOf(val) !== -1; });
+    if (k) hit = markerMap[k];
+  }
+
+  // 3. val contains key (ex: "marea mediterana" -> key "mediterana" won't happen but covers edge)
+  if (!hit) {
+    var k2 = keys.find(function(k){ return val.indexOf(k) !== -1 && k.length > 3; });
+    if (k2) hit = markerMap[k2];
+  }
+
+  // 4. any word match
+  if (!hit) {
+    var words = val.split(' ').filter(function(w){ return w.length > 3; });
+    var k3 = keys.find(function(k){
+      return words.some(function(w){ return k.indexOf(w) !== -1; });
+    });
+    if (k3) hit = markerMap[k3];
+  }
+
+  if (hit) {
+    map.setView([hit.feature.lat, hit.feature.lng], 5, {animate:true});
+    hit.marker.openPopup();
+    showInfo(hit.feature);
+  } else {
+    alert('"' + raw + '" nu a fost găsit.\nÎncearcă alt nume, de ex: Dunărea, Baikal, Gibraltar, Bengal.');
+  }
+}
+
+// ─────────────────────────────────────────────
+//  INFO CARD
+// ─────────────────────────────────────────────
+function showInfo(f) {
+  var c = TYPES[f.type] || TYPES.mare;
+  var el = document.getElementById('panel-info');
+  document.getElementById('infoType').textContent = c.label + ' · Geografie fizică';
+  document.getElementById('infoType').style.color = c.color;
+  document.getElementById('infoName').textContent = f.name;
+  document.getElementById('infoDesc').textContent = f.desc;
+  el.style.display = 'block';
+}
+
+// ─────────────────────────────────────────────
+//  QUICK LINKS
+// ─────────────────────────────────────────────
+var QUICK = [
+  "Amazon","Nil","Dunărea","Volga","Mekong","Gange","Niger",
+  "Lacul Baikal","Lacul Victoria","Lacul Titicaca","Marea Caspică","Marea Moartă",
+  "Marea Mediterană","Marea Neagră","Marea Roșie","Marea Baltică",
+  "Oceanul Pacific","Oceanul Atlantic",
+  "Golful Persic","Golful Bengal","Golful Mexic",
+  "Str. Gibraltar","Str. Bosfor","Str. Hormuz"
+];
+
+var qlEl = document.getElementById('quickLinks');
+QUICK.forEach(function(name) {
+  var btn = document.createElement('button');
+  btn.className = 'quick-btn';
+  btn.textContent = name;
+  btn.addEventListener('click', function() {
+    document.getElementById('searchInput').value = name;
+    doSearch();
+  });
+  qlEl.appendChild(btn);
+});
+
+// ─────────────────────────────────────────────
+//  CATEGORIES
+// ─────────────────────────────────────────────
+var cgEl = document.getElementById('catGrid');
+CAT_ORDER.forEach(function(type) {
+  var c = TYPES[type];
+  var items = FEATURES.filter(function(f){ return f.type === type; });
+  var div = document.createElement('div');
+  div.className = 'cat-group';
+
+  var h3 = document.createElement('h3');
+  h3.style.color = c.color;
+  var dot = document.createElement('span');
+  dot.className = 'dot';
+  dot.style.background = c.color;
+  dot.style.marginRight = '6px';
+  h3.appendChild(dot);
+  h3.appendChild(document.createTextNode(c.label + 'uri'));
+  div.appendChild(h3);
+
+  var itemsDiv = document.createElement('div');
+  itemsDiv.className = 'cat-items';
+
+  items.forEach(function(f) {
+    var btn = document.createElement('button');
+    btn.className = 'cat-item';
+    var d2 = document.createElement('span');
+    d2.className = 'dot';
+    d2.style.background = c.color;
+    btn.appendChild(d2);
+    btn.appendChild(document.createTextNode(f.name));
+    btn.addEventListener('click', function() {
+      document.getElementById('searchInput').value = f.name;
+      showTab('search');
+      doSearch();
+    });
+    itemsDiv.appendChild(btn);
+  });
+
+  div.appendChild(itemsDiv);
+  cgEl.appendChild(div);
+});
+
+// ─────────────────────────────────────────────
+//  TABS
+// ─────────────────────────────────────────────
+function showTab(tab) {
+  document.getElementById('panel-search').style.display = (tab === 'search')  ? 'block' : 'none';
+  document.getElementById('panel-cat').style.display    = (tab === 'cat')     ? 'block' : 'none';
+  document.getElementById('panel-photo').style.display  = (tab === 'photo')   ? 'block' : 'none';
+
+  document.getElementById('tbSearch').classList.toggle('active', tab === 'search');
+  document.getElementById('tbCat').classList.toggle('active',    tab === 'cat');
+  document.getElementById('tbPhoto').classList.toggle('active',  tab === 'photo');
+}
+</script>
+</body>
+</html>
